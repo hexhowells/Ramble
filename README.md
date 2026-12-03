@@ -1,8 +1,6 @@
 # Ramble
 A Scrabble engine written in Rust. [WIP]
 
-Wrote a basic engine in python (no cpu opponent) first in `python/` because im a noob at rust.
-
 ## Usage
 The engine has the following commands:
 - `play` - to play a word
