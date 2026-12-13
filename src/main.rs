@@ -58,6 +58,10 @@ fn main() {
                 }
                 board.draw(7-board.racks[player].count_ones(), player);
             }
+            "search" if parts.len() == 2 => {
+                let player: usize = parts[1].parse().unwrap_or(0);
+                board.get_possible_words(player);
+            }
             _ => println!("Invalid command syntax. Use: play <player> <loc> <word>"),
         }
     }
