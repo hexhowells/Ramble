@@ -110,6 +110,35 @@ pub const TILE_MAP: [u8; 100] = [
     26, 26                              // Blank (2)
 ];
 
+pub const LETTER_TILE_INDEX: [usize; 26] = [
+    0,  // A
+    9,  // B
+    11, // C
+    13, // D
+    17, // E
+    29, // F
+    31, // G
+    34, // H
+    36, // I
+    45, // J
+    46, // K
+    47, // L
+    51, // M
+    53, // N
+    59, // O
+    67, // P
+    69, // Q
+    70, // R
+    76, // S
+    80, // T
+    86, // U
+    90, // V
+    92, // W
+    94, // X
+    95, // Y
+    97, // Z
+];
+
 
 #[derive(Debug)]
 struct Move {
@@ -507,6 +536,31 @@ impl Board {
             for tile_idx in rack.iter_ones() {
                 let letter = TILE_MAP[tile_idx];
                 if letter == 26 {  // blank tile
+                    let mut next_play = play_tiles;
+                    next_play.set(tile_idx, true);
+                    let mut next_rack = rack;
+                    next_rack.set(tile_idx, false);
+                    let mut next_blanks = blank_tiles;
+                    next_blanks[tile_idx - 98] = pos;
+
+                    for sub_letter in 0..26u8 {
+                        if let Some((next_node, is_end)) = self.dictionary.step(node, sub_letter) {
+                            pos_tiles.push((pos, LETTER_TILE_INDEX[sub_letter as usize]));
+                            if is_end && (!has_next || self.board[pos + incr] == EMPTY) {
+                                results.push(Move{
+                                    play_tiles: next_play, 
+                                    pos_tiles: pos_tiles.clone(), 
+                                    blank_tiles: next_blanks
+                                });
+                            }
+
+                            if has_next {
+                                self.search_for_words(pos+incr, incr, next_node, next_rack, next_play, pos_tiles, next_blanks, results);
+                            }
+
+                            pos_tiles.pop();
+                        }
+                    }
                     continue;
                 }
                 if seen & (1 << letter) != 0 {
@@ -583,7 +637,6 @@ impl Board {
             self.board = board_copy;
         }
 
-        //println!("{:?}", valid_moves);
         if let Some((_, best_move)) = valid_moves.into_iter().max_by_key(|(k, _)| *k) {
             self.play(player, best_move.play_tiles, &best_move.pos_tiles, &best_move.blank_tiles).expect("Searched word cannot be played!");
             self.draw(7 - self.racks[player].count_ones(), player);
