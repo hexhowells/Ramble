@@ -16,6 +16,8 @@ fn main() {
     println!("  exchange <player> <rack_idx1> <rack_idx2> ...");
     println!("  play <player> <loc> <word> (e.g., play 0 H8 GINGER for vertical, play 0 8H GINGER for horizontal)");
     println!("  play blank tiles by preceding the chosen tile with * (e.g. play 0 H8 GING*ER - to use the blank tile as E)");
+    println!("  search <player> - has the engine play the best move");
+    println!("  auto - allows the engine to play itself");
     println!("  quit\n");
 
     loop {
@@ -61,6 +63,20 @@ fn main() {
             "search" if parts.len() == 2 => {
                 let player: usize = parts[1].parse().unwrap_or(0);
                 board.get_possible_words(player);
+            }
+            "auto" => {
+                let mut player = 0;
+                loop {
+                    let prev_score = board.scores[player];
+                    board.get_possible_words(player);
+                    
+                    if board.scores[player] == prev_score {
+                        break;
+                    }
+
+                    player ^= 1;
+                    board.state();
+                }
             }
             _ => println!("Invalid command syntax. Use: play <player> <loc> <word>"),
         }

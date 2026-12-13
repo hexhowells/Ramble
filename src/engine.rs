@@ -151,7 +151,7 @@ struct Move {
 pub struct Board {
     board: [u8; 225],
     blank_tiles: [usize; 2],
-    scores: [u16; 2],
+    pub scores: [u16; 2],
     bag: BitField,
     pub racks: [BitField; 2],
     first_turn: bool,
