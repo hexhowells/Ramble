@@ -232,8 +232,12 @@ impl Board {
     }
 
 
-    fn compute_score(&self, word_positions: &Vec<Vec<usize>>) -> u16 {
+    fn compute_score(&self, word_positions: &Vec<Vec<usize>>, play_tiles: BitField) -> u16 {
         let mut score: u16 = 0;
+
+        if play_tiles.count_ones() == 7 {
+            score = 50;
+        }
         
         for word_pos in word_positions {
             let mut word_score: u16 = 0;
@@ -286,7 +290,7 @@ impl Board {
                         }
                     }
                     
-                    let score = self.compute_score(&words_pos);
+                    let score = self.compute_score(&words_pos, play_tiles);
                     self.scores[player] += score as u16;
                     
                     self.first_turn = false;
@@ -630,7 +634,7 @@ impl Board {
             }
 
             if let Ok(words_pos) = self.validate(&result.pos_tiles) {
-                let score = self.compute_score(&words_pos);
+                let score = self.compute_score(&words_pos, result.play_tiles);
                 valid_moves.push((score, result));
             }
 
