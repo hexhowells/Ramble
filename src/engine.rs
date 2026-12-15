@@ -110,11 +110,48 @@ pub const TILE_MAP: [u8; 100] = [
     26, 26                              // Blank (2)
 ];
 
+pub const LETTER_TILE_INDEX: [usize; 26] = [
+    0,  // A
+    9,  // B
+    11, // C
+    13, // D
+    17, // E
+    29, // F
+    31, // G
+    34, // H
+    36, // I
+    45, // J
+    46, // K
+    47, // L
+    51, // M
+    53, // N
+    59, // O
+    67, // P
+    69, // Q
+    70, // R
+    76, // S
+    80, // T
+    86, // U
+    90, // V
+    92, // W
+    94, // X
+    95, // Y
+    97, // Z
+];
+
+
+#[derive(Debug)]
+struct Move {
+    play_tiles: BitField,
+    pos_tiles: Vec<(usize, usize)>,
+    blank_tiles: [usize; 2]
+}
+
 
 pub struct Board {
     board: [u8; 225],
     blank_tiles: [usize; 2],
-    scores: [u16; 2],
+    pub scores: [u16; 2],
     bag: BitField,
     pub racks: [BitField; 2],
     first_turn: bool,
@@ -195,11 +232,15 @@ impl Board {
     }
 
 
-    fn compute_score(&self, word_positions: &Vec<Vec<usize>>) -> u8 {
-        let mut score = 0;
+    fn compute_score(&self, word_positions: &Vec<Vec<usize>>, play_tiles: BitField) -> u16 {
+        let mut score: u16 = 0;
+
+        if play_tiles.count_ones() == 7 {
+            score = 50;
+        }
         
         for word_pos in word_positions {
-            let mut word_score = 0;
+            let mut word_score: u16 = 0;
             let mut word_mul = 1;
 
             for tile_pos in word_pos {
@@ -207,7 +248,7 @@ impl Board {
                    continue; 
                 }
 
-                let mut letter_score = TILE_SCORES[self.board[*tile_pos] as usize];
+                let mut letter_score: u16 = TILE_SCORES[self.board[*tile_pos] as usize].into();
 
                 match BOARD_MULTIPLIERS[*tile_pos] {
                     N => {},
@@ -249,7 +290,7 @@ impl Board {
                         }
                     }
                     
-                    let score = self.compute_score(&words_pos);
+                    let score = self.compute_score(&words_pos, play_tiles);
                     self.scores[player] += score as u16;
                     
                     self.first_turn = false;
@@ -478,6 +519,133 @@ impl Board {
             .find(|&idx| TILE_MAP[idx] == letter_val)
             .ok_or("Tile not found in rack")
     }
+
+
+    fn search_for_words(
+        &self, 
+        pos: usize, 
+        incr: usize, 
+        node: usize, 
+        rack: BitField, 
+        play_tiles: BitField, 
+        pos_tiles: &mut Vec<(usize, usize)>, 
+        blank_tiles: [usize; 2], 
+        results: &mut Vec<Move>
+    ) {
+        let has_next = (incr == 1 && pos % 15 < 14) || (incr == 15 && pos < 210);
+
+        if self.board[pos] == EMPTY {
+            let mut seen: u32 = 0;
+            
+            for tile_idx in rack.iter_ones() {
+                let letter = TILE_MAP[tile_idx];
+                if letter == 26 {  // blank tile
+                    let mut next_play = play_tiles;
+                    next_play.set(tile_idx, true);
+                    let mut next_rack = rack;
+                    next_rack.set(tile_idx, false);
+                    let mut next_blanks = blank_tiles;
+                    next_blanks[tile_idx - 98] = pos;
+
+                    for sub_letter in 0..26u8 {
+                        if let Some((next_node, is_end)) = self.dictionary.step(node, sub_letter) {
+                            pos_tiles.push((pos, LETTER_TILE_INDEX[sub_letter as usize]));
+                            if is_end && (!has_next || self.board[pos + incr] == EMPTY) {
+                                results.push(Move{
+                                    play_tiles: next_play, 
+                                    pos_tiles: pos_tiles.clone(), 
+                                    blank_tiles: next_blanks
+                                });
+                            }
+
+                            if has_next {
+                                self.search_for_words(pos+incr, incr, next_node, next_rack, next_play, pos_tiles, next_blanks, results);
+                            }
+
+                            pos_tiles.pop();
+                        }
+                    }
+                    continue;
+                }
+                if seen & (1 << letter) != 0 {
+                    continue;
+                }
+                seen |= 1 << letter;
+
+                if let Some((next_node, is_end)) = self.dictionary.step(node, letter) {
+                    // track played tile
+                    let mut next_play = play_tiles;
+                    next_play.set(tile_idx, true);
+                    
+                    // remove played tile from rack
+                    let mut next_rack = rack;
+                    next_rack.set(tile_idx, false);
+                    
+                    // track tile position on board
+                    pos_tiles.push((pos, tile_idx));
+                    
+                    if is_end && (!has_next || self.board[pos + incr] == EMPTY) {
+                        results.push(Move{play_tiles: next_play, pos_tiles: pos_tiles.clone(), blank_tiles: blank_tiles});
+                    }
+
+                    // prevent walking off the board
+                    if has_next {
+                        self.search_for_words(pos+incr, incr, next_node, next_rack, next_play, pos_tiles, blank_tiles, results);
+                    }
+                    pos_tiles.pop();
+                }
+            }
+        } else {
+            let letter = self.board[pos];
+            if let Some((next_node, is_end)) = self.dictionary.step(node, letter) {
+                if is_end && !pos_tiles.is_empty() && (!has_next || self.board[pos + incr] == EMPTY) {
+                    results.push(Move{play_tiles: play_tiles, pos_tiles: pos_tiles.clone(), blank_tiles: blank_tiles});
+                }
+                
+                // prevent walking off the board
+                if has_next {
+                    self.search_for_words(pos+incr, incr, next_node, rack, play_tiles, pos_tiles, blank_tiles, results);
+                }
+            }
+        }
+    }
+
+
+    pub fn get_possible_words(&mut self, player: usize) {
+        let mut results: Vec<Move> = Vec::new();
+        let mut pos_tiles = Vec::with_capacity(25);
+
+        for start_pos in 0..self.board.len() {
+            for incr in [1, 15] {
+                let at_edge = (incr == 1 && start_pos % 15 == 0) || (incr == 15 && start_pos < 15);
+                if start_pos+incr < 225 && (at_edge || self.board[start_pos-incr] == EMPTY) {
+                    self.search_for_words(start_pos, incr, 0, self.racks[player], BitField::ZERO, &mut pos_tiles, [BLANK; 2], &mut results);
+                }
+            }
+        }
+
+        let mut valid_moves: Vec<(u16, Move)> = Vec::new();
+        for result in results {
+            let board_copy = self.board;
+
+            for &(tile_pos, tile_idx) in result.pos_tiles.iter() {
+                let tile_val = TILE_MAP[tile_idx];
+                self.board[tile_pos] = tile_val;
+            }
+
+            if let Ok(words_pos) = self.validate(&result.pos_tiles) {
+                let score = self.compute_score(&words_pos, result.play_tiles);
+                valid_moves.push((score, result));
+            }
+
+            self.board = board_copy;
+        }
+
+        if let Some((_, best_move)) = valid_moves.into_iter().max_by_key(|(k, _)| *k) {
+            self.play(player, best_move.play_tiles, &best_move.pos_tiles, &best_move.blank_tiles).expect("Searched word cannot be played!");
+            self.draw(7 - self.racks[player].count_ones(), player);
+        }
+    } 
 
 
     pub fn play_notation(&mut self, player: usize, location: &str, word: &str) -> Result<(), &'static str> {

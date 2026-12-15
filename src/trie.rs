@@ -62,6 +62,16 @@ impl Trie {
 
         self.nodes[root].is_end
     }
+
+
+    pub fn step(&self, curr: usize, next: u8) -> Option<(usize, bool)> {
+        let child_idx = self.nodes[curr].children[next as usize] as usize;
+        if child_idx == 0 {
+            return None
+        } else {
+            return Some((child_idx, self.nodes[child_idx].is_end))
+        }
+    }
 }
 
 
