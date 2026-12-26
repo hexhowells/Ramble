@@ -25,6 +25,17 @@ You can exchange tiles for a player using the `exchange` command. This command t
 
 `exchange 0 G A H`
 
+## AI engine
+The current AI engine will simply play the best scoring move given a board and rack state, and doesn't take into account opponents future moves.
+
+You can use the engine to play a move for a player using the search command
+
+`search <player>`
+
+Or have the engine play automatically for both players using the auto command
+
+`auto`
+
 ## Data
 Number of words in NWL2020: 172,820
 
