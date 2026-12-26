@@ -1,5 +1,5 @@
 # Ramble
-A Scrabble engine written in Rust. [WIP]
+A Scrabble engine written in Rust.
 
 ## Usage
 The engine has the following commands:
